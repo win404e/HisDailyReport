@@ -1,0 +1,13 @@
+# Visual Studio / .NET
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# ความลับ (ห้ามเอา Connection String / รหัสผ่าน DB ขึ้น Git)
+appsettings.json
+
+# ไฟล์รายงานและไฟล์ทดสอบ (กันข้อมูลคนไข้/โรงพยาบาลหลุด)
+OutputTest/
+*.xlsx
