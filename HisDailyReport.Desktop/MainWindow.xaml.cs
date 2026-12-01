@@ -1,4 +1,5 @@
-﻿using HisDailyReport.Infrastructure.Data;
+﻿using HisDailyReport.Core.Models;
+using HisDailyReport.Infrastructure.Data;
 using HisDailyReport.Infrastructure.Excel;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Win32;
@@ -8,8 +9,11 @@ using System.Windows;
 
 namespace HisDailyReport.Desktop;
 
+
+
 public partial class MainWindow : Window
 {
+
     private readonly ExcelTemplateService _excelService = new();
     private readonly IConfiguration _config;
     private readonly HisDataRepository _hisRepo;
@@ -35,6 +39,7 @@ public partial class MainWindow : Window
 
     private void BtnBrowseTemplate_Click(object sender, RoutedEventArgs e)
     {
+
         var dialog = new OpenFileDialog
         {
             Filter = "Excel Workbook (*.xlsx)|*.xlsx"
@@ -57,14 +62,29 @@ public partial class MainWindow : Window
 
             TxtLog.Text = $"กำลังดึงข้อมูล PMPA-ALL วันที่ {reportDate:dd/MM/yyyy} จาก SQL Server...\n";
 
-            // 1. ดึงข้อมูลจาก SQL Server
-            var pmpaAllRows = await _hisRepo.GetPmpaAllAsync(reportDate);
-            TxtLog.AppendText($"ดึงข้อมูลสำเร็จ: พบ {pmpaAllRows.Count} แผนก (รวม {pmpaAllRows.Sum(x => x.Sum)} Visit)\n");
-            var first = pmpaAllRows.FirstOrDefault();
-            TxtLog.AppendText($"ตัวอย่างแถวแรก: Dept='{first?.Department}', Sum={first?.Sum}\n");
 
-            // 2. สร้างไฟล์ Excel และเขียนลงชีต PMPA-ALL
-            var result = _excelService.TestGenerateFromTemplate(templatePath, outputPath, reportDate, pmpaAllRows);
+            // 1. ดึงข้อมูลจาก SQL Server
+
+            var reportData = new DailyReportData
+            {
+                ReportDate = reportDate,
+                PmpaAllRows = await _hisRepo.GetPmpaAsync(reportDate),
+                PmpaS3Rows = await _hisRepo.GetPmpaAsync(reportDate, "40"),
+                PmpaS3OtherRows = await _hisRepo.GetPmpaAsync(reportDate, "60"),
+                PmpaAllPatientCount = await _hisRepo.GetPmpaPatientCountAsync(reportDate),
+                PmpaS3PatientCount = await _hisRepo.GetPmpaPatientCountAsync(reportDate, "40"),
+                ReceiptRows = await _hisRepo.GetReceiptsAsync(reportDate),
+                CardMasters = await _hisRepo.GetCardMasterAsync()
+
+            };
+            TxtLog.AppendText($"Receipt: {reportData.ReceiptRows.Count} บิล (Card Master: {reportData.CardMasters.Count} รายการ)\n");
+            TxtLog.AppendText($"PMPA-ALL: {reportData.PmpaAllRows.Count} แผนก ({reportData.PmpaAllRows.Sum(x => x.Sum)} Visit)\n");
+            TxtLog.AppendText($"PMPA-S3: {reportData.PmpaS3Rows.Count} แผนก ({reportData.PmpaS3Rows.Sum(x => x.Sum)} Visit)\n");
+            TxtLog.AppendText($"PMPA S3+Other: {reportData.PmpaS3OtherRows.Count} แผนก ({reportData.PmpaS3OtherRows.Sum(x => x.Sum)} Visit)\n");
+            TxtLog.AppendText($"Patient Count -> All: {reportData.PmpaAllPatientCount} คน, S3: {reportData.PmpaS3PatientCount} คน\n");
+
+            // 2. สร้างไฟล์ Excel
+            var result = _excelService.TestGenerateFromTemplate(templatePath, outputPath, reportData);
             TxtLog.AppendText(result);
 
             // 3. เปิดไฟล์ Excel ขึ้นมาตรวจดูทันที

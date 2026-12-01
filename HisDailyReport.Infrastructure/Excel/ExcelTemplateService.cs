@@ -9,11 +9,7 @@ public class ExcelTemplateService
 {
     private static readonly string[] ExcludedSheets =
     [
-        "Form",
-        "form ผ้า",
-        "Form IPD",
-        "Form-Room",
-        "ออกหน่วย"
+        
     ];
 
     public string TestGenerateFromTemplate(string templatePath, string outputPath, DateTime reportDate)
@@ -25,18 +21,7 @@ public class ExcelTemplateService
         using var workbook = new XLWorkbook(templatePath);
         log.AppendLine($"โหลด Template สำเร็จ: พบทั้งหมด {workbook.Worksheets.Count} ชีต");
 
-        foreach (var sheetName in ExcludedSheets)
-        {
-            if (workbook.Worksheets.TryGetWorksheet(sheetName, out var sheet))
-            {
-                workbook.Worksheets.Delete(sheet.Name);
-                log.AppendLine($"  [-] ลบชีต: {sheetName}");
-            }
-            else
-            {
-                log.AppendLine($"  [!] ไม่พบชีต: {sheetName}");
-            }
-        }
+        
 
         log.AppendLine($"เหลือชีตทั้งหมด: {workbook.Worksheets.Count} ชีต (เป้าหมาย 22 ชีต)");
 
@@ -58,12 +43,13 @@ public class ExcelTemplateService
         return log.ToString();
     }
     private readonly PmpaSheetWriter _pmpaWriter = new();
+    private readonly ReceiptSheetWriter _receiptWriter = new();
 
     public string TestGenerateFromTemplate(
         string templatePath,
         string outputPath,
-        DateTime reportDate,
-        IReadOnlyList<PmpaDepartmentRow> pmpaAllRows)
+        DailyReportData data)
+
     {
         if (!File.Exists(templatePath))
             throw new FileNotFoundException($"ไม่พบไฟล์ Template: {templatePath}");
@@ -72,15 +58,20 @@ public class ExcelTemplateService
         using var workbook = new XLWorkbook(templatePath);
         log.AppendLine($"โหลด Template สำเร็จ: พบทั้งหมด {workbook.Worksheets.Count} ชีต");
 
-        foreach (var sheetName in ExcludedSheets)
-        {
-            if (workbook.Worksheets.TryGetWorksheet(sheetName, out var sheet))
-                workbook.Worksheets.Delete(sheet.Name);
-        }
+
 
         // 1. เขียนข้อมูลลงชีต PMPA-ALL
-        _pmpaWriter.WritePmpaAll(workbook, reportDate, pmpaAllRows);
-        log.AppendLine($"เขียนข้อมูลลงชีต PMPA-ALL แล้ว ({pmpaAllRows.Count} แผนก)");
+        _pmpaWriter.WritePmpaSheet(workbook, "PMPA-ALL", "All Patient Type", data.ReportDate, data.PmpaAllRows);
+        _pmpaWriter.WritePmpaSheet(workbook, "PMPA-S3", "S3", data.ReportDate, data.PmpaS3Rows);
+        _pmpaWriter.WritePmpaSheet(workbook, "PMPA S3+Other", "S3+Other", data.ReportDate, data.PmpaS3OtherRows);
+        _pmpaWriter.WritePmpaPatientCountSheet(workbook, "PMPA-All(by Patientcount)", "All Patient Type", data.ReportDate, data.PmpaAllPatientCount);
+        _pmpaWriter.WritePmpaPatientCountSheet(workbook, "PMPA-S3(by Patientcount)", "S3", data.ReportDate, data.PmpaS3PatientCount);
+
+
+        _receiptWriter.WriteReceiptSheet(workbook, data.ReportDate, data.ReceiptRows, data.CardMasters);
+
+
+        log.AppendLine($"เขียนข้อมูลลงชีต PMPA-ALL และ PMPA-S3 สำเร็จ: พบ {data.PmpaAllRows.Count} แผนก (รวม {data.PmpaAllRows.Sum(x => x.Sum)} Visit), PMPA-S3: {data.PmpaS3Rows.Count} แผนก (รวม {data.PmpaS3Rows.Sum(x => x.Sum)} Visit)");
 
         // 2. บังคับ Excel คำนวณสูตรทั้งหมดใหม่ตอนเปิดไฟล์
         workbook.ForceFullCalculation = true;
