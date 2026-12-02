@@ -74,7 +74,10 @@ public partial class MainWindow : Window
                 PmpaAllPatientCount = await _hisRepo.GetPmpaPatientCountAsync(reportDate),
                 PmpaS3PatientCount = await _hisRepo.GetPmpaPatientCountAsync(reportDate, "40"),
                 ReceiptRows = await _hisRepo.GetReceiptsAsync(reportDate),
-                CardMasters = await _hisRepo.GetCardMasterAsync()
+                CardMasters = await _hisRepo.GetCardMasterAsync(),
+                InvoiceRows = await _hisRepo.GetInvoicesAsync(reportDate),
+                
+
 
             };
             TxtLog.AppendText($"Receipt: {reportData.ReceiptRows.Count} บิล (Card Master: {reportData.CardMasters.Count} รายการ)\n");

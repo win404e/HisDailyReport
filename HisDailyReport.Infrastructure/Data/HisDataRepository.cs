@@ -214,6 +214,75 @@ public class HisDataRepository
 
         return rows.ToList();
     }
+    public async Task<List<InvoiceRow>> GetInvoicesAsync(DateTime reportDate)
+    {
+        const string sql = @"
+        SELECT 
+            LTRIM(RTRIM(L.PatTyp)) AS PatTyp,
+            LTRIM(RTRIM(L.RcpNum)) AS RcpNum,
+            LTRIM(RTRIM(L.BilNum)) AS BilNum,
+            LTRIM(RTRIM(L.UpdDtm)) AS UpdDtm,
+            L.ChtNum,
+            LTRIM(RTRIM(dbo.GetOrpVNAN_Number(L.OcmNum))) AS Vnan,
+            LTRIM(RTRIM(L.PatNam)) AS PatNam,
+            L.InsAmt,
+            DisAmt2 = (
+                CASE L.CtrSeq 
+                    WHEN 0 THEN L.DisAmt 
+                    ELSE (
+                        CASE L.PatTyp 
+                            WHEN 'E' THEN dbo.AdjustmentAmount('N', dbo.ReturnOdlDisAmt(L.RcpNum, L.OldNum, -1, 'AMT', 'N'), '')
+                            ELSE (
+                                CASE dbo.GetCtrDisCut(L.CtrCod, L.AccDte) 
+                                    WHEN 'N' THEN dbo.ReturnOdlDisAmt(L.RcpNum, L.OldNum, -1, 'AMT', 'C1')
+                                    ELSE dbo.AdjustmentAmount('C1', dbo.ReturnOdlDisAmt(L.RcpNum, L.OldNum, -1, 'AMT', 'C1'), '')
+                                END
+                            )
+                        END
+                    )
+                END
+            ),
+            LTRIM(RTRIM(L.UidCod)) AS UidCod,
+            LTRIM(RTRIM(L.AccDte)) AS AccDte,
+            LTRIM(RTRIM(ISNULL(L.RetYon, 'N'))) AS RetYon,
+            LTRIM(RTRIM(dbo.GetContractName(L.CtrCod, L.AccDte, ''))) AS CtrNam
+        FROM v_OrpOhtList L WITH (NOLOCK)
+        WHERE L.OrpStt NOT IN ('IRC', 'ORC') 
+          AND L.CtrSeq > 0
+          AND L.AccDte BETWEEN @DateStr AND @DateStr
+          AND RIGHT(L.UpdDtm, 4) BETWEEN '0000' AND '2359'
+          AND NOT L.InsAmt = 0
+
+        UNION ALL
+
+        SELECT 
+            LTRIM(RTRIM(OrpPatTyp)) AS PatTyp,
+            LTRIM(RTRIM(OrpRcpNum)) AS RcpNum,
+            LTRIM(RTRIM(OrpBilNum)) AS BilNum,
+            LTRIM(RTRIM(OrpUpdDtm)) AS UpdDtm,
+            OrpChtNum AS ChtNum,
+            LTRIM(RTRIM(dbo.GetOrpVNAN_Number(OrpOcmNum))) AS Vnan,
+            LTRIM(RTRIM(dbo.GetPatientName(OrpChtNum, '', 'Y'))) AS PatNam,
+            0 AS InsAmt,
+            0 AS DisAmt2,
+            LTRIM(RTRIM(OrpUidCod)) AS UidCod,
+            LTRIM(RTRIM(OrpAccDte)) AS AccDte,
+            'Y' AS RetYon,
+            '' AS CtrNam
+        FROM OrpInf WITH (NOLOCK)
+        WHERE OrpRcpYon = 'N'
+          AND OrpRetRsn = 'Cancel Receipt for Manual Receipt'
+          AND OrpAccDte BETWEEN @DateStr AND @DateStr
+          AND RIGHT(OrpUpdDtm, 4) BETWEEN '0000' AND '2359'
+
+        ORDER BY PatTyp, BilNum;";
+
+        var dateStr = reportDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        using var conn = _connectionFactory.CreateConnection();
+        var rows = await conn.QueryAsync<InvoiceRow>(sql, new { DateStr = dateStr });
+
+        return rows.ToList();
+    }
     public async Task<List<CardMasterItem>> GetCardMasterAsync()
     {
         const string sql = @"

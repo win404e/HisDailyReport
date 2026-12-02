@@ -9,6 +9,7 @@ public class DailyReportData
     public IReadOnlyList<PmpaDepartmentRow> PmpaS3Rows { get; set; } = [];
     public IReadOnlyList<PmpaDepartmentRow> PmpaS3OtherRows { get; set; } = [];
     public IReadOnlyList<ReceiptRow> ReceiptRows { get; set; } = [];
+    public IReadOnlyList<InvoiceRow> InvoiceRows { get; set; } = [];
     public IReadOnlyList<CardMasterItem> CardMasters { get; set; } = [];
     public int PmpaAllPatientCount { get; set; }
     public int PmpaS3PatientCount { get; set; }

@@ -68,6 +68,60 @@ public class ReceiptRow
         }
     }
 }
+public class InvoiceRow
+{
+    public string PatTyp { get; set; } = string.Empty;      
+    public string RcpNum { get; set; } = string.Empty;      
+    public string BilNum { get; set; } = string.Empty;      
+    public string UpdDtm { get; set; } = string.Empty;      
+    public string ChtNum { get; set; } = string.Empty;      // E: HN
+    public string Vnan { get; set; } = string.Empty;        // F: VN/AN
+    public string PatNam { get; set; } = string.Empty;      // G: Name
+
+    public decimal InsAmt { get; set; }                     // H: Grand Total
+    public decimal DisAmt2 { get; set; }                    // K: Discount
+
+    public string UidCod { get; set; } = string.Empty;      // Y: Op.
+    public string AccDte { get; set; } = string.Empty;      // Z: Account Date
+    public string RetYon { get; set; } = string.Empty;      // AF, AG: CanYon / HidYon
+    public string CtrNam { get; set; } = string.Empty;      // AH: Contract Name
+
+    // สูตรคำนวณที่ตรวจสอบแล้วจากข้อมูลจริง
+    public decimal GrandTotal => InsAmt;                    // H
+    public decimal Discount => DisAmt2;                     // K
+    public decimal NetTotal => InsAmt - DisAmt2;            // L, O
+
+    public string FormattedHn
+    {
+        get
+        {
+            var parts = ChtNum.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return parts.Length == 2 ? $"{parts[1]}/{parts[0]}" : ChtNum.Trim();
+        }
+    }
+
+    public string FormattedDateTime
+    {
+        get
+        {
+            var raw = UpdDtm.Trim();
+            if (DateTime.TryParseExact(raw, "yyyyMMddHHmm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+                return $"{dt:dd/MM}/{dt.Year + 543} {dt:HH:mm}";
+            return raw;
+        }
+    }
+
+    public string FormattedAccountDate
+    {
+        get
+        {
+            var raw = AccDte.Trim();
+            if (DateTime.TryParseExact(raw, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+                return $"{dt:dd/MM}/{dt.Year + 543}";
+            return raw;
+        }
+    }
+}
 
 public class CardMasterItem
 {

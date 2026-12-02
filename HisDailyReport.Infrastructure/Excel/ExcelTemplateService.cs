@@ -44,6 +44,8 @@ public class ExcelTemplateService
     }
     private readonly PmpaSheetWriter _pmpaWriter = new();
     private readonly ReceiptSheetWriter _receiptWriter = new();
+    private readonly InvoiceSheetWriter _invoiceWriter = new();
+   
 
     public string TestGenerateFromTemplate(
         string templatePath,
@@ -69,6 +71,14 @@ public class ExcelTemplateService
 
 
         _receiptWriter.WriteReceiptSheet(workbook, data.ReportDate, data.ReceiptRows, data.CardMasters);
+        _invoiceWriter.WriteInvoiceSheet(workbook, "Invoice", data.ReportDate, data.InvoiceRows);
+
+        var ipdInvoices = data.InvoiceRows
+            .Where(x => x.PatTyp == "I")
+            .OrderBy(x => x.CtrNam)
+            .ThenBy(x => x.BilNum)
+            .ToList();
+        _invoiceWriter.WriteInvoiceSheet(workbook, "Invoice-IPD", data.ReportDate, ipdInvoices);
 
 
         log.AppendLine($"เขียนข้อมูลลงชีต PMPA-ALL และ PMPA-S3 สำเร็จ: พบ {data.PmpaAllRows.Count} แผนก (รวม {data.PmpaAllRows.Sum(x => x.Sum)} Visit), PMPA-S3: {data.PmpaS3Rows.Count} แผนก (รวม {data.PmpaS3Rows.Sum(x => x.Sum)} Visit)");
